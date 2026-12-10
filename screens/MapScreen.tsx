@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import {
   Dimensions,
   FlatList,
@@ -8,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MapView, { Marker, Region } from "react-native-maps";
@@ -37,6 +36,13 @@ type Place = {
   };
 };
 
+// What PlanTripScreen sends when it opens the map
+type MapParams = {
+  places?: unknown;
+  destinationCoordinates?: RawCoordinates;
+  destinationName?: string;
+};
+
 const EMPTY_PLACES: Place[] = [];
 
 const { width } = Dimensions.get("window");
@@ -54,11 +60,9 @@ const GHANA_REGION: Region = {
 
 type Coords = { latitude: number; longitude: number };
 
-// The ONLY place this screen reads coordinates. Every access is optional-chained, so a place
-// with missing or partial geometry returns null instead of throwing.
+// Turns raw coordinates into map coordinates.
 // It rejects missing, non-numeric, out-of-range and 0,0 values.
-const getCoords = (place?: Place | null): Coords | null => {
-  const loc = place?.geometry?.location ?? place?.geometry?.locations;
+const toCoords = (loc?: RawCoordinates | null): Coords | null => {
   const lat = Number(loc?.lat ?? loc?.latitude);
   const lng = Number(loc?.lng ?? loc?.longitude);
 
@@ -68,6 +72,11 @@ const getCoords = (place?: Place | null): Coords | null => {
 
   return { latitude: lat, longitude: lng };
 };
+
+// Reads a place's coordinates. Every access is optional-chained, so a place
+// with missing or partial geometry returns null instead of throwing.
+const getCoords = (place?: Place | null): Coords | null =>
+  toCoords(place?.geometry?.location ?? place?.geometry?.locations);
 
 // New places store a photo reference name; older ones may store a full URL
 const getPhotoUri = (photo?: string) => {
@@ -79,14 +88,20 @@ const getPhotoUri = (photo?: string) => {
 type MapPlace = { place: Place; coords: Coords };
 
 const MapScreen = () => {
-  // Use the navigator's own param list. The screen receives { places }, not { place }.
   const route = useRoute<RouteProp<HomeStackParamList, "Map">>();
-  const rawPlaces =
-    (route.params?.places as unknown as Place[] | undefined) ?? EMPTY_PLACES;
+  const params = (route.params ?? {}) as MapParams;
+  const rawPlaces = (params.places as Place[] | undefined) ?? EMPTY_PLACES;
   const insets = useSafeAreaInsets();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const mapRef = useRef<MapView>(null);
   const flatListRef = useRef<FlatList<MapPlace>>(null);
+
+  // The trip's destination (the city or area the trip is to), if it has coordinates
+  const destination = useMemo(
+    () => toCoords(params.destinationCoordinates),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [params.destinationCoordinates],
+  );
 
   // Keep only places that have usable coordinates
   const places: MapPlace[] = useMemo(
@@ -96,18 +111,6 @@ const MapScreen = () => {
         .filter((item): item is MapPlace => item.coords !== null),
     [rawPlaces],
   );
-
-  // DEBUG: delete this effect once the crash is found.
-  // If "MapScreen (hardened) mounted" never appears in Metro, a DIFFERENT file is
-  // registered as the Map screen, and the crash is coming from that file.
-  useEffect(() => {
-    console.log("MapScreen (hardened) mounted:", {
-      received: rawPlaces.length,
-      usable: places.length,
-      firstGeometry: rawPlaces[0]?.geometry ?? null,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // The cards sit on top of the map. zIndex + elevation keep them above the native map
   // on Android, and the bottom inset keeps them clear of the system navigation bar.
@@ -120,25 +123,27 @@ const MapScreen = () => {
     elevation: 10,
   };
 
+  // Zooms the map so the destination and every place are visible
   const fitAll = () => {
-    if (places.length === 0) return;
+    const all: Coords[] = [
+      ...(destination ? [destination] : []),
+      ...places.map((item) => item.coords),
+    ];
+    if (all.length === 0) return;
 
-    if (places.length === 1) {
+    if (all.length === 1) {
       mapRef.current?.animateToRegion(
-        { ...places[0].coords, latitudeDelta: 0.05, longitudeDelta: 0.05 },
+        { ...all[0], latitudeDelta: 0.05, longitudeDelta: 0.05 },
         350,
       );
       return;
     }
 
-    mapRef.current?.fitToCoordinates(
-      places.map((item) => item.coords),
-      {
-        // Extra bottom padding keeps markers clear of the cards
-        edgePadding: { top: 100, right: 60, bottom: 280, left: 60 },
-        animated: true,
-      },
-    );
+    mapRef.current?.fitToCoordinates(all, {
+      // Extra bottom padding keeps markers clear of the cards
+      edgePadding: { top: 100, right: 60, bottom: 280, left: 60 },
+      animated: true,
+    });
   };
 
   const moveToPlace = (item?: MapPlace) => {
@@ -167,109 +172,16 @@ const MapScreen = () => {
     moveToPlace(places[index]);
   };
 
-=======
-import { View } from "react-native";
-import React, { useEffect, useMemo, useRef } from "react";
-import { useRoute, type RouteProp } from "@react-navigation/native";
-import MapView, { Marker } from "react-native-maps";
-import type { HomeStackParamList } from "../navigation/HomeStack";
+  const initialCoords = destination ?? places[0]?.coords;
 
-type Coordinates = {
-  lat: number;
-  lng: number;
-};
-
-type Place = {
-  id?: string;
-  geometry?: {
-    locations?: Coordinates;
-    location?: Coordinates;
-  };
-};
-
-const getCoordinates = (place: Place) => {
-  const location = place.geometry?.locations ?? place.geometry?.location;
-  if (
-    !location ||
-    !Number.isFinite(location.lat) ||
-    !Number.isFinite(location.lng)
-  ) {
-    return undefined;
-  }
-
-  return {
-    latitude: location.lat,
-    longitude: location.lng,
-  };
-};
-
-const MapScreen = () => {
-  const route = useRoute<RouteProp<HomeStackParamList, "Map">>();
-  const places = (route.params?.places ?? []) as Place[];
-  const mapRef = useRef<MapView>(null);
-  const destinationCoordinates = route.params?.destinationCoordinates;
-  const destination = useMemo(() => {
-    if (
-      !destinationCoordinates ||
-      !Number.isFinite(destinationCoordinates.lat) ||
-      !Number.isFinite(destinationCoordinates.lng)
-    ) {
-      return undefined;
-    }
-
-    return {
-      latitude: destinationCoordinates.lat,
-      longitude: destinationCoordinates.lng,
-    };
-  }, [destinationCoordinates]);
-  const placesWithCoordinates = useMemo(
-    () =>
-      places
-        .map((place) => ({ place, coordinates: getCoordinates(place) }))
-        .filter(
-          (
-            item,
-          ): item is {
-            place: Place;
-            coordinates: { latitude: number; longitude: number };
-          } => item.coordinates !== undefined,
-        ),
-    [places],
-  );
-  const coordinatesToShow = useMemo(
-    () => [
-      ...(destination ? [destination] : []),
-      ...placesWithCoordinates.map((item) => item.coordinates),
-    ],
-    [destination, placesWithCoordinates],
-  );
-
-  useEffect(() => {
-    if (coordinatesToShow.length > 1 && mapRef.current) {
-      mapRef.current.fitToCoordinates(coordinatesToShow, {
-        edgePadding: {
-          top: 150,
-          right: 150,
-          bottom: 150,
-          left: 150,
-        },
-        animated: true,
-      });
-    }
-  }, [coordinatesToShow]);
-
-  const initialCoordinates = destination ?? placesWithCoordinates[0]?.coordinates;
-  const hasInitialCoordinates = initialCoordinates !== undefined;
->>>>>>> 0e09b79 (feat: enhance ProfileScreen with trip deletion functionality and improve error handling)
   return (
     <View className="flex-1">
       <MapView
         ref={mapRef}
         style={{ flex: 1, height: "100%" }}
-<<<<<<< HEAD
         initialRegion={
-          places[0]
-            ? { ...places[0].coords, latitudeDelta: 0.5, longitudeDelta: 0.5 }
+          initialCoords
+            ? { ...initialCoords, latitudeDelta: 0.5, longitudeDelta: 0.5 }
             : GHANA_REGION
         }
         onMapReady={fitAll}
@@ -295,6 +207,23 @@ const MapScreen = () => {
             </Marker>
           );
         })}
+
+        {destination && (
+          <Marker
+            coordinate={destination}
+            title={params.destinationName ?? "Trip destination"}
+          >
+            <View
+              style={{
+                backgroundColor: "#16A34A",
+                padding: 10,
+                borderRadius: 20,
+                borderWidth: 2,
+                borderColor: "#fff",
+              }}
+            />
+          </Marker>
+        )}
       </MapView>
 
       {places.length === 0 ? (
@@ -367,45 +296,6 @@ const MapScreen = () => {
           />
         </View>
       )}
-=======
-        initialRegion={{
-          latitude: initialCoordinates?.latitude ?? 7.9465,
-          longitude: initialCoordinates?.longitude ?? -1.0232,
-          latitudeDelta: hasInitialCoordinates ? 0.15 : 7,
-          longitudeDelta: hasInitialCoordinates ? 0.15 : 5,
-        }}
-      >
-        {placesWithCoordinates.map(({ place, coordinates }, index) => (
-          <Marker key={place.id ?? index} coordinate={coordinates}>
-            <View
-              style={{
-                backgroundColor: index === 0 ? "#007AFF" : "#FF3B30",
-                padding: index === 0 ? 10 : 6,
-                borderRadius: 20,
-                borderWidth: 2,
-                borderColor: "#fff",
-              }}
-            />
-          </Marker>
-        ))}
-        {destination && (
-          <Marker
-            coordinate={destination}
-            title={route.params?.destinationName ?? "Trip destination"}
-          >
-            <View
-              style={{
-                backgroundColor: "#007AFF",
-                padding: 10,
-                borderRadius: 20,
-                borderWidth: 2,
-                borderColor: "#fff",
-              }}
-            />
-          </Marker>
-        )}
-      </MapView>
->>>>>>> 0e09b79 (feat: enhance ProfileScreen with trip deletion functionality and improve error handling)
     </View>
   );
 };

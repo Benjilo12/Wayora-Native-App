@@ -18,10 +18,11 @@ dotenv.config({ path: path.resolve(apiDirectory, "../.env") });
 const app = express();
 const port = process.env.PORT || 8082;
 
+const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
+
 // Google Places API key, set directly here instead of in .env.
 // Paste a NEW key (the old one was exposed). Do not push this file to a public repo.
-
-const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
+// const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY;
 
 const placesAutocompleteUrl =
   "https://places.googleapis.com/v1/places:autocomplete";

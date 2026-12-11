@@ -2,7 +2,8 @@ import axios from "axios";
 
 // Put a NEW Gemini key here (the old one was exposed). Keys inside an app can be extracted,
 // so restrict this one in Google AI Studio / Cloud Console, or move the call to your server later.
-const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
+const GEMINI_API_KEY =
+  process.env.EXPO_PUBLIC_GEMINI_API_KEY || "PASTE_YOUR_KEY_HERE";
 
 // Tried in order. If one is overloaded, the next one is used.
 // Replace with current names from https://ai.google.dev/gemini-api/docs/models if you get a 404.

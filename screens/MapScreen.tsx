@@ -7,9 +7,10 @@ import {
   Text,
   View,
 } from "react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import MapView, { Marker, Region } from "react-native-maps";
 import type { HomeStackParamList } from "../navigation/HomeStack";
 import { API_URL } from "../config/api";
@@ -68,7 +69,7 @@ const toCoords = (loc?: RawCoordinates | null): Coords | null => {
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  if (lat === 0 && lng === 0) return null; // saved by the old broken route
+  if (lat === 0 && lng === 0) return null; // places saved by the old broken route have 0,0
 
   return { latitude: lat, longitude: lng };
 };
@@ -111,6 +112,25 @@ const MapScreen = () => {
         .filter((item): item is MapPlace => item.coords !== null),
     [rawPlaces],
   );
+
+  const received = rawPlaces.length; // places the trip has
+  const located = places.length; // places that have a usable location
+  const missing = received - located; // places without one
+
+  // Development only: shows WHY a place can't be drawn. Look for "[Map] places" in Metro.
+  useEffect(() => {
+    if (!__DEV__) return;
+    const firstMissing = rawPlaces.find((p) => !getCoords(p));
+    console.log("[Map] places", {
+      received,
+      located,
+      missing,
+      hasDestination: !!destination,
+      firstMissing: firstMissing
+        ? { name: firstMissing.name, geometry: firstMissing.geometry ?? null }
+        : null,
+    });
+  }, [rawPlaces, received, located, missing, destination]);
 
   // The cards sit on top of the map. zIndex + elevation keep them above the native map
   // on Android, and the bottom inset keeps them clear of the system navigation bar.
@@ -174,6 +194,16 @@ const MapScreen = () => {
 
   const initialCoords = destination ?? places[0]?.coords;
 
+  // What to tell the user when there are no place cards to show
+  const emptyTitle =
+    received === 0
+      ? "No places on this trip yet"
+      : `${missing} ${missing === 1 ? "place has" : "places have"} no saved location`;
+  const emptyText =
+    received === 0
+      ? "Add places from the Overview or Explore tab and they will show up here."
+      : "They were probably saved before locations were fixed. Remove them and add them again.";
+
   return (
     <View className="flex-1">
       <MapView
@@ -226,13 +256,42 @@ const MapScreen = () => {
         )}
       </MapView>
 
-      {places.length === 0 ? (
-        <View style={[overlayStyle, { paddingHorizontal: 16 }]}>
-          <View className="bg-white rounded-2xl p-4 shadow-lg">
-            <Text className="text-sm text-gray-600 text-center">
-              None of your places have a valid location yet. Try adding them
-              again.
+      {/* Shown when only some of the places could be drawn */}
+      {located > 0 && missing > 0 ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: insets.top + 12,
+            left: 16,
+            zIndex: 10,
+            elevation: 10,
+          }}
+        >
+          <View className="bg-white rounded-full px-3 py-1.5 shadow-md">
+            <Text className="text-xs font-medium text-gray-700">
+              Showing {located} of {received} places
             </Text>
+          </View>
+        </View>
+      ) : null}
+
+      {located === 0 ? (
+        <View style={[overlayStyle, { paddingHorizontal: 16 }]}>
+          <View className="flex-row items-center bg-white rounded-2xl p-4 shadow-lg">
+            <View className="w-10 h-10 rounded-full bg-orange-100 items-center justify-center mr-3">
+              <Ionicons
+                name={received === 0 ? "location-outline" : "alert-circle"}
+                size={20}
+                color="#F97316"
+              />
+            </View>
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-gray-900">
+                {emptyTitle}
+              </Text>
+              <Text className="text-xs text-gray-500 mt-0.5">{emptyText}</Text>
+            </View>
           </View>
         </View>
       ) : (

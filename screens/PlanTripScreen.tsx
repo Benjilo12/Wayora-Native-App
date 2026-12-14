@@ -22,7 +22,10 @@ import {
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { HomeStackParamList } from "../navigation/HomeStack";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import dayjs from "dayjs";
 import { useAuth, useUser } from "@clerk/expo";
@@ -198,6 +201,7 @@ const PlanTripScreen = () => {
   const [error, setError] = useState("");
   const { user } = useUser();
   const { getToken } = useAuth();
+  const insets = useSafeAreaInsets();
 
   // Place search state
   const [query, setQuery] = useState("");
@@ -1168,6 +1172,8 @@ const PlanTripScreen = () => {
         visible={modalVisible}
         animationType="slide"
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={closeModal}
       >
         <KeyboardAvoidingView
@@ -1575,7 +1581,14 @@ const PlanTripScreen = () => {
                     ? handleEditExpense
                     : handleAddExpense
                 }
-                className="bg-blue-500 p-3 rounded-lg items-center mx-4 mt-2 mb-4"
+                style={{
+                  marginBottom:
+                    Math.max(
+                      insets.bottom,
+                      Platform.OS === "android" ? 40 : 16,
+                    ) + 16,
+                }}
+                className="bg-blue-500 p-3 rounded-lg items-center mx-4 mt-2"
               >
                 <Text className="text-white font-medium">
                   {modalMode === "editExpense" ? "Save Changes" : "Add Expense"}

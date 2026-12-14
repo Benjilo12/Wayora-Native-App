@@ -19,7 +19,7 @@ import { useSignIn } from "@clerk/expo";
 
 // Paste your ImageKit link here after uploading the image
 const BACKGROUND_URL =
-  "https://ik.imagekit.io/benjiblog/Wayora%20Travel%20Splash%20Screen.png";
+  "https://ik.imagekit.io/benjiblog/Wayora%20Ghana%20Travel%20Splash%20Screen.png";
 
 // Moves the form down from the exact middle (in pixels). 0 = centered.
 // A positive number pushes it down, a negative number pushes it up.

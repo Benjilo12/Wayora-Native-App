@@ -64,7 +64,7 @@ const HomeScreen = () => {
         {/* Main content section with image and buttons */}
         <View className="relative">
           <Image
-            source={require("../assets/beach.jpg")}
+            source={{ uri: "https://ik.imagekit.io/benjiblog/kwame.jpg" }}
             className="w-full h-80 "
             resizeMode="contain"
           />

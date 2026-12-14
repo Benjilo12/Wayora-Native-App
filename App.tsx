@@ -4,6 +4,7 @@ import TabNavigator from "./navigation/TabNavigator";
 import { NavigationContainer } from "@react-navigation/native";
 import { ClerkProvider } from "@clerk/expo";
 import * as SecureStore from "expo-secure-store";
+import { StatusBar } from "expo-status-bar";
 
 //
 const tokenCache = {
@@ -25,13 +26,16 @@ const tokenCache = {
 
 export default function App() {
   return (
-    <ClerkProvider
-      publishableKey="pk_test_a2Vlbi1lYWdsZS0yNTIwLmNsZXJrLmFjY291bnRzLmRldiQ"
-      tokenCache={tokenCache}
-    >
-      <NavigationContainer>
-        <RootNavigation />
-      </NavigationContainer>
-    </ClerkProvider>
+    <>
+      <StatusBar style="dark" />
+      <ClerkProvider
+        publishableKey="pk_test_a2Vlbi1lYWdsZS0yNTIwLmNsZXJrLmFjY291bnRzLmRldiQ"
+        tokenCache={tokenCache}
+      >
+        <NavigationContainer>
+          <RootNavigation />
+        </NavigationContainer>
+      </ClerkProvider>
+    </>
   );
 }
